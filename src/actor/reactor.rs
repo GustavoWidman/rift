@@ -4845,9 +4845,6 @@ impl Reactor {
         };
         let removes_assignment =
             removed.is_some_and(|window| self.state.windows.workspace_for_window(window).is_some());
-        let focus_desktop = removed.is_some_and(|window| {
-            self.layout_manager.layout_engine.focused_window() == Some(window)
-        });
         self.prepare_refocus_before_removal(&event);
         let admitted = match &event {
             LayoutEvent::WindowAdded(_, wid) => Some(*wid),
@@ -4928,9 +4925,10 @@ impl Reactor {
             }
             self.reconcile_layout_response(changes, response, None);
         }
-        if focus_desktop {
-            changes.desktop_focus = self.workspace_command_space();
-        }
+        // Native tab switches temporarily remove the focused window before its
+        // replacement is discovered. Keep focus in the app during that gap.
+        // Survivor refocusing and explicit empty-workspace switches are handled
+        // by the normal layout response paths.
     }
 
     fn apply_app_rule_placement(&mut self, placement: AppRulePlacement) {
