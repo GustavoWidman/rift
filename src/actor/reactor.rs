@@ -5469,7 +5469,10 @@ impl Reactor {
         }
         let mut window = self.visible_focus_candidate_in_active_workspace(space, preferred);
         if window.is_none() {
-            if self.focus_desktop_if_active_workspace_empty(space) {
+            // Only explicit workspace navigation should activate an empty
+            // desktop. Lifecycle gaps during native tab replacement must keep
+            // focus in the application until its successor is discovered.
+            if workspace_switch && self.focus_desktop_if_active_workspace_empty(space) {
                 if changes.desktop_focus == Some(space) {
                     changes.desktop_focus = None;
                 }

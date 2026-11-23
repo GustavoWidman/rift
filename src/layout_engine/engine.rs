@@ -4392,7 +4392,7 @@ mod tests {
     fn stack_next_previous_cycle_all_members_and_wrap() {
         let mut settings = LayoutSettings::default();
         settings.mode = LayoutMode::Stack;
-        let mut engine = LayoutEngine::new(&VirtualWorkspaceSettings::default(), &settings, None);
+        let mut engine = LayoutEngine::new(&VirtualWorkspaceSettings::default(), &settings);
         let mut store = WindowStore::default();
         let space = SpaceId::new(99);
         let _ = engine.handle_event(
@@ -4400,7 +4400,12 @@ mod tests {
             LayoutEvent::SpaceExposed(space, CGSize::new(1000., 800.)),
         );
         let windows: Vec<_> = (1..=3).map(|index| WindowId::new(42, index)).collect();
+        let workspace = engine.workspaces.active_workspace(space).unwrap();
         for &wid in &windows {
+            store.insert_window(wid, live_window(CGSize::new(500.0, 500.0)));
+            assert!(
+                engine.workspaces.assign_window_to_workspace(&mut store, space, wid, workspace)
+            );
             let _ = engine.handle_event(&mut store, LayoutEvent::WindowAdded(space, wid));
         }
         let _ = engine.handle_event(&mut store, LayoutEvent::WindowFocused(space, windows[0]));
@@ -4423,14 +4428,12 @@ mod tests {
         }
     }
 
-
     #[test]
     fn next_previous_cycle_tiled_and_floating_in_active_workspace() {
         for mode in [LayoutMode::Traditional, LayoutMode::Stack] {
             let mut settings = LayoutSettings::default();
             settings.mode = mode;
-            let mut engine =
-                LayoutEngine::new(&VirtualWorkspaceSettings::default(), &settings, None);
+            let mut engine = LayoutEngine::new(&VirtualWorkspaceSettings::default(), &settings);
             let mut store = WindowStore::default();
             let space = SpaceId::new(99);
             let _ = engine.handle_event(
@@ -4438,7 +4441,12 @@ mod tests {
                 LayoutEvent::SpaceExposed(space, CGSize::new(1000., 800.)),
             );
             let windows: Vec<_> = (1..=5).map(|index| WindowId::new(42, index)).collect();
+            let workspace = engine.workspaces.active_workspace(space).unwrap();
             for &wid in &windows {
+                store.insert_window(wid, live_window(CGSize::new(500.0, 500.0)));
+                assert!(
+                    engine.workspaces.assign_window_to_workspace(&mut store, space, wid, workspace)
+                );
                 let _ = engine.handle_event(&mut store, LayoutEvent::WindowAdded(space, wid));
             }
             for &wid in &windows[2..] {
@@ -4485,6 +4493,4 @@ mod tests {
             }
         }
     }
-
-
 }

@@ -26,7 +26,7 @@
           inherit root;
           fileset = lib.fileset.unions [
             (craneLib.fileset.commonCargoSources root)
-            (lib.fileset.fileFilter (file: file.hasExt "plist") root)
+            (lib.fileset.fileFilter (file: file.hasExt "plist" || file.hasExt "ron") root)
             ../rift.default.toml
           ];
         };
@@ -61,10 +61,10 @@
 
       rift-bin = pkgs.stdenv.mkDerivation {
         pname = "rift-bin";
-        version = "0.7.2";
+        version = "0.8.6";
         src = builtins.fetchTarball {
-          url = "https://github.com/acsandmann/rift/releases/download/v0.7.2/rift-universal-macos-0.7.2.tar.gz";
-          sha256 = "18q4k2smx3dii2zcii6fyk0ncm7dib5szabi50i2ya1lsa3zbrkk";
+          url = "https://github.com/acsandmann/rift/releases/download/v0.8.6/rift-universal-macos-0.8.6.tar.gz";
+          sha256 = "1dwcj723iv628qjmk03bkmqicvpazjgd3mcp5rm3n19h2hcqigy3";
         };
         phases = [ "installPhase" ];
         nativeBuildInputs = [ pkgs.darwin.cctools ];
