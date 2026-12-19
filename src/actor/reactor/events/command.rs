@@ -4,7 +4,7 @@ use super::super::*;
 use crate::actor::wm_controller::{WmCmd, WmCommand};
 use crate::common::config::LayoutMode;
 use crate::layout_engine::LayoutCommand;
-use crate::layout_engine::systems::LayoutSystem;
+use crate::layout_engine::systems::{LayoutSystem, WindowQuery};
 use crate::model::space_activation::ToggleSpaceContext;
 
 impl Reactor {
@@ -330,7 +330,8 @@ impl Reactor {
         let Some((workspace, layout)) = engine.workspaces().active_layout_for_space(space) else {
             return;
         };
-        let layout_system = &engine.workspaces()[workspace].layout_system;
+        // Tiled windows keep their on-screen order; floating windows follow.
+        let tiled = engine.workspaces()[workspace].layout_system.windows(layout, WindowQuery::All);
 
         let mut windows: Vec<_> = self
             .windows
@@ -339,11 +340,15 @@ impl Reactor {
             .filter(|&window| {
                 self.layout_focus_space(window) == Some(space)
                     && self.windows.native_space(window).is_none_or(|native| native == space)
-                    && (engine.is_window_floating(window)
-                        || layout_system.contains_window(layout, window))
             })
             .filter_map(|window| {
+                let rank = if engine.is_window_floating(window) {
+                    usize::MAX
+                } else {
+                    tiled.iter().position(|&other| other == window)?
+                };
                 Some((
+                    rank,
                     self.apps.get(&window.pid)?.info.localized_name.as_deref(),
                     window,
                 ))
@@ -353,24 +358,26 @@ impl Reactor {
             return;
         }
 
-        windows.sort_by(|&(a, _), &(b, _)| {
-            a.unwrap_or("")
-                .bytes()
-                .map(|byte| byte.to_ascii_lowercase())
-                .cmp(b.unwrap_or("").bytes().map(|byte| byte.to_ascii_lowercase()))
-                .then_with(|| a.cmp(&b))
+        windows.sort_by(|&(a_rank, a, _), &(b_rank, b, _)| {
+            a_rank.cmp(&b_rank).then_with(|| {
+                a.unwrap_or("")
+                    .bytes()
+                    .map(|byte| byte.to_ascii_lowercase())
+                    .cmp(b.unwrap_or("").bytes().map(|byte| byte.to_ascii_lowercase()))
+                    .then_with(|| a.cmp(&b))
+            })
         });
 
         // WindowServer can lag behind repeated keypresses.
         let focused = engine.focused_window().or_else(|| self.main_window());
         let len = windows.len();
-        let next = match windows.iter().position(|&(_, window)| Some(window) == focused) {
+        let next = match windows.iter().position(|&(_, _, window)| Some(window) == focused) {
             Some(index) if backwards => (index + len - 1) % len,
             Some(index) => (index + 1) % len,
             None if backwards => len - 1,
             None => 0,
         };
-        let target = windows[next].1;
+        let target = windows[next].2;
         if Some(target) == focused {
             return;
         }

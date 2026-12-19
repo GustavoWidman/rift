@@ -192,7 +192,7 @@ enum WindowCommands {
     Next,
     /// Focus the previous window
     Prev,
-    /// Cycle through all windows on the active workspace by app name and window ID
+    /// Cycle through all windows on the active workspace in layout order, floating windows last
     Cycle {
         /// Visit windows in reverse order
         #[arg(long)]

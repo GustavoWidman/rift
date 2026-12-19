@@ -4504,12 +4504,13 @@ fn handle_layout_response_groups_windows_by_app_and_screen() {
 }
 
 #[test]
-fn cycle_workspace_windows_wraps_in_app_order_including_floating() {
+fn cycle_workspace_windows_follows_layout_then_floating_by_app() {
     use crate::actor::wm_controller::WmCommand;
 
     let (mut apps, mut reactor) = test_context();
     let space = SpaceId::new(1);
-    reactor.handle_event(space_state_event(vec![shared_left()], vec![Some(space)]));
+    let screen = shared_left();
+    reactor.handle_event(space_state_event(vec![screen], vec![Some(space)]));
     for (pid, name) in [
         (3, None),
         (5, Some("Safari")),
@@ -4525,9 +4526,11 @@ fn cycle_workspace_windows_wraps_in_app_order_including_floating() {
         workspace: None,
         mode: LayoutMode::Stack,
     });
-    let floating = WindowId::new(6, 1);
-    reactor.handle_test_layout_event(LayoutEvent::WindowFocused(space, floating));
-    reactor.handle_test_layout_command(LayoutCommand::ToggleWindowFloating);
+    for pid in [6, 3] {
+        let window = WindowId::new(pid, 1);
+        reactor.handle_test_layout_event(LayoutEvent::WindowFocused(space, window));
+        reactor.handle_test_layout_command(LayoutCommand::ToggleWindowFloating);
+    }
     apps.simulate_until_quiet(&mut reactor);
     reactor.handle_event(Event::WindowServerFocusChanged(WindowId::new(5, 1), space, None));
 
@@ -4548,15 +4551,25 @@ fn cycle_workspace_windows_wraps_in_app_order_including_floating() {
         panic!("expected both cycle bindings");
     };
 
-    // Order: None (3), "iTerm2" (6, floating), "Mail" (2), "Mail" (4), "mail" (1), "Safari" (5)
+    // The stack from top to bottom, newest first: mail (1), Mail (4), Mail (2),
+    // Safari (5). Floating windows follow by app name: None (3), iTerm2 (6).
+    let stack: Vec<_> = test_layout(&mut reactor, space, screen)
+        .into_iter()
+        .map(|(window, _)| window.pid)
+        .filter(|pid| ![3, 6].contains(pid))
+        .collect();
+    assert_eq!(stack, [1, 4, 2, 5]);
     for (command, pid) in [
         (next, 3),
         (next, 6),
-        (prev, 3),
-        (prev, 5),
-        (prev, 1),
-        (prev, 4),
+        (next, 1),
+        (next, 4),
+        (next, 2),
+        (next, 5),
         (prev, 2),
+        (prev, 4),
+        (prev, 1),
+        (prev, 6),
     ] {
         reactor.handle_event(Event::Command(command.clone()));
         let target = WindowId::new(pid, 1);
